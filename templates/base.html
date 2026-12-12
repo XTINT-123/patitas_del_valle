@@ -23,8 +23,17 @@
           <li class="nav-item"><a class="nav-link" href="{% url 'catalogo:lista_servicios' %}">Servicios</a></li>
         </ul>
         <ul class="navbar-nav ms-auto align-items-lg-center">
-          {# menu-carrito #}
+          <li class="nav-item me-lg-2">
+            <a class="nav-link position-relative" href="{% url 'pedidos:ver_carrito' %}">
+              🛒 Carrito
+              <span class="badge rounded-pill bg-info text-dark ms-1">{{ total_items_carrito }}</span>
+            </a>
+          </li>
+
           {% if user.is_authenticated %}
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'pedidos:mis_pedidos' %}">Mis pedidos</a>
+          </li>
           <li class="nav-item">
             <a class="nav-link text-white" href="{% url 'usuarios:perfil' %}">Hola, <strong>{{ user.username }}</strong></a>
           </li>
