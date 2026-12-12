@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -7,9 +8,11 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .models import Perfil
+from .decoradores import asignar_grupo_cliente
+from .models import Mascota, Perfil
 
 CAMPOS_REGISTRO = ("username", "first_name", "last_name", "email", "telefono", "direccion", "barrio")
+ESPECIES_VALIDAS = {codigo for codigo, _ in Mascota.ESPECIES}
 
 
 def validar_registro(datos, password, password2):
@@ -70,6 +73,7 @@ def registro_view(request):
                 direccion=datos["direccion"],
                 barrio=datos["barrio"],
             )
+            asignar_grupo_cliente(usuario)
             login(request, usuario)
             messages.success(request, f"¡Bienvenido a Patitas del Valle, {usuario.first_name}!")
             return redirect("inicio")
@@ -102,3 +106,99 @@ def logout_view(request):
     logout(request)
     messages.info(request, "Has cerrado sesión.")
     return redirect("inicio")
+
+
+@login_required(login_url="usuarios:login")
+def perfil_view(request):
+    perfil, _ = Perfil.objects.get_or_create(usuario=request.user)
+    errores = []
+
+    if request.method == "POST":
+        first_name = request.POST.get("first_name", "").strip()
+        last_name = request.POST.get("last_name", "").strip()
+        email = request.POST.get("email", "").strip()
+        telefono = request.POST.get("telefono", "").strip()
+        direccion = request.POST.get("direccion", "").strip()
+        barrio = request.POST.get("barrio", "").strip()
+
+        if not first_name:
+            errores.append("El nombre es obligatorio.")
+        if "@" not in email or "." not in email.split("@")[-1]:
+            errores.append("El correo electrónico no es válido.")
+
+        if not errores:
+            request.user.first_name = first_name
+            request.user.last_name = last_name
+            request.user.email = email
+            request.user.save()
+
+            perfil.telefono = telefono
+            perfil.direccion = direccion
+            perfil.barrio = barrio
+            perfil.save()
+
+            messages.success(request, "Tu perfil fue actualizado correctamente.")
+            return redirect("usuarios:perfil")
+
+    mascotas = request.user.mascotas.all().order_by("nombre")
+    return render(
+        request,
+        "usuarios/perfil.html",
+        {
+            "perfil": perfil,
+            "mascotas": mascotas,
+            "errores": errores,
+        },
+    )
+
+
+@login_required(login_url="usuarios:login")
+def nueva_mascota_view(request):
+    errores = []
+    datos = {
+        "nombre": "",
+        "especie": "PERRO",
+        "raza": "",
+        "edad_anios": "1",
+    }
+
+    if request.method == "POST":
+        datos["nombre"] = request.POST.get("nombre", "").strip()
+        datos["especie"] = request.POST.get("especie", "PERRO").strip().upper()
+        datos["raza"] = request.POST.get("raza", "").strip()
+        edad_raw = request.POST.get("edad_anios", "1").strip()
+
+        if not datos["nombre"]:
+            errores.append("El nombre de la mascota es obligatorio.")
+        if datos["especie"] not in ESPECIES_VALIDAS:
+            errores.append("Selecciona una especie válida.")
+
+        try:
+            edad = int(edad_raw)
+            if edad < 0 or edad > 35:
+                errores.append("La edad debe estar entre 0 y 35 años.")
+        except ValueError:
+            edad = 1
+            errores.append("La edad debe ser un número entero.")
+
+        if not errores:
+            Mascota.objects.create(
+                propietario=request.user,
+                nombre=datos["nombre"],
+                especie=datos["especie"],
+                raza=datos["raza"],
+                edad_anios=edad,
+            )
+            messages.success(request, f"¡{datos['nombre']} fue registrada en tu perfil!")
+            return redirect("usuarios:perfil")
+
+    return render(
+        request,
+        "usuarios/nueva_mascota.html",
+        {
+            "datos": datos,
+            "especies": Mascota.ESPECIES,
+            "errores": errores,
+        },
+    )
+

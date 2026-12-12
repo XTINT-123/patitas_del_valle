@@ -23,10 +23,11 @@
         </ul>
         <ul class="navbar-nav ms-auto align-items-lg-center">
           {# menu-carrito #}
-                    {% if user.is_authenticated %}
+          {% if user.is_authenticated %}
           <li class="nav-item">
-            <span class="nav-link text-white">Hola, <strong>{{ user.username }}</strong></span>
+            <a class="nav-link text-white" href="{% url 'usuarios:perfil' %}">Hola, <strong>{{ user.username }}</strong></a>
           </li>
+
           <li class="nav-item ms-lg-2">
             <form method="post" action="{% url 'usuarios:logout' %}" class="d-inline">
               {% csrf_token %}
