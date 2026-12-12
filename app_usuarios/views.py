@@ -123,8 +123,10 @@ def perfil_view(request):
 
         if not first_name:
             errores.append("El nombre es obligatorio.")
-        if "@" not in email or "." not in email.split("@")[-1]:
+        if not email or "@" not in email or "." not in email.split("@")[-1]:
             errores.append("El correo electrónico no es válido.")
+        elif User.objects.filter(email__iexact=email).exclude(pk=request.user.pk).exists():
+            errores.append("Ese correo electrónico ya está en uso por otra cuenta.")
 
         if not errores:
             request.user.first_name = first_name
@@ -201,4 +203,3 @@ def nueva_mascota_view(request):
             "errores": errores,
         },
     )
-

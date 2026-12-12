@@ -9,6 +9,9 @@ from django.views.decorators.http import require_POST
 from app_catalogo.models import Producto
 from app_usuarios.decoradores import es_administrador
 from .models import DetallePedido, Pedido
+from app_agenda.models import Cita
+from app_usuarios.decoradores import solo_administrador
+
 
 
 def _obtener_carrito(request):
@@ -282,3 +285,58 @@ def detalle_pedido(request, pedido_id):
     if pedido.cliente != request.user and not es_administrador(request.user):
         raise Http404("Pedido no encontrado.")
     return render(request, "pedidos/detalle_pedido.html", {"pedido": pedido})
+
+
+@solo_administrador
+def panel_operacion(request):
+    if request.method == "POST":
+        accion = request.POST.get("accion", "").strip()
+
+        if accion == "estado_pedido":
+            pedido_id = request.POST.get("pedido_id", "").strip()
+            nuevo_estado = request.POST.get("estado", "").strip().upper()
+            estados_validos = {codigo for codigo, _ in Pedido.ESTADOS}
+            if pedido_id.isdigit() and nuevo_estado in estados_validos:
+                pedido = get_object_or_404(Pedido, pk=int(pedido_id))
+                pedido.estado = nuevo_estado
+                pedido.save(update_fields=["estado"])
+                messages.success(request, f"Pedido #{pedido.id} actualizado a {pedido.get_estado_display()}.")
+
+        elif accion == "estado_cita":
+            cita_id = request.POST.get("cita_id", "").strip()
+            nuevo_estado = request.POST.get("estado", "").strip().upper()
+            estados_validos = {codigo for codigo, _ in Cita.ESTADOS}
+            if cita_id.isdigit() and nuevo_estado in estados_validos:
+                cita = get_object_or_404(Cita, pk=int(cita_id))
+                cita.estado = nuevo_estado
+                cita.save(update_fields=["estado"])
+                messages.success(request, f"Cita #{cita.id} actualizada a {cita.get_estado_display()}.")
+
+        elif accion == "ajustar_stock":
+            producto_id = request.POST.get("producto_id", "").strip()
+            nuevo_stock_raw = request.POST.get("stock", "").strip()
+            if producto_id.isdigit() and nuevo_stock_raw.isdigit():
+                prod = get_object_or_404(Producto, pk=int(producto_id))
+                prod.stock = int(nuevo_stock_raw)
+                prod.save(update_fields=["stock"])
+                messages.success(request, f"Inventario de '{prod.nombre}' actualizado a {prod.stock} unidades.")
+            else:
+                messages.error(request, "Ingresa un número entero válido (0 o mayor) para el stock.")
+
+        return redirect("pedidos:panel_operacion")
+
+    productos_bajo_stock = Producto.objects.filter(stock__lte=5).select_related("categoria").order_by("stock", "nombre")
+    pedidos_recientes = Pedido.objects.select_related("cliente")[:15]
+    citas_recientes = Cita.objects.select_related("cliente", "mascota", "servicio")[:15]
+
+    return render(
+        request,
+        "pedidos/panel_operacion.html",
+        {
+            "productos_bajo_stock": productos_bajo_stock,
+            "pedidos_recientes": pedidos_recientes,
+            "citas_recientes": citas_recientes,
+            "estados_pedido": Pedido.ESTADOS,
+            "estados_cita": Cita.ESTADOS,
+        },
+    )

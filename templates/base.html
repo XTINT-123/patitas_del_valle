@@ -35,6 +35,16 @@
             <a class="nav-link" href="{% url 'pedidos:mis_pedidos' %}">Mis pedidos</a>
           </li>
           <li class="nav-item">
+            <a class="nav-link" href="{% url 'agenda:mis_citas' %}">Mis citas</a>
+          </li>
+
+          {% if user.is_superuser or user.is_staff %}
+          <li class="nav-item">
+            <a class="nav-link text-warning fw-semibold" href="{% url 'pedidos:panel_operacion' %}">Operación</a>
+          </li>
+          {% endif %}
+
+          <li class="nav-item">
             <a class="nav-link text-white" href="{% url 'usuarios:perfil' %}">Hola, <strong>{{ user.username }}</strong></a>
           </li>
 
@@ -51,10 +61,6 @@
           <li class="nav-item ms-lg-2">
             <a class="btn btn-light btn-sm fw-semibold text-dark" href="{% url 'usuarios:registro' %}">Registrarse</a>
           </li>
-          <li class="nav-item">
-            <a class="nav-link" href="{% url 'agenda:mis_citas' %}">Mis citas</a>
-          </li>
-
           {% endif %}
 
         </ul>
